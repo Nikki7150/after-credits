@@ -1,4 +1,17 @@
 # AfterCredits
+*The experience isn't over when the credits roll.*
+
+React Native (Expo) iOS app for tracking movies and TV shows: search, save to a watchlist, rate and take notes, and organize shows into language-based and custom collections. 
+
+## Ways to try it
+ 
+| Option | What you need | Effort |
+|---|---|---|
+| **1. Watch the demo video** | A browser | 2 minutes. See this repo's **Releases** page for the video. |
+| **2. Run it in the iOS Simulator** | A Mac with Xcode | About 30 minutes (mostly waiting on the first build). No iPhone or Apple ID needed. |
+| **3. Install it on your own iPhone** | A Mac with Xcode, an iPhone, a free Apple ID | About 45 minutes. Same as option 2, plus the iPhone steps. |
+ 
+Options 2 and 3 share the same setup. Jump to [How to set up locally](#how-to-set-up-locally).
 
 ## Description
 I am a huge binge watcher and I have an absurd amount of movies and tv shows that I want to watch or keep track of when they will be released. So I had resorted to making a note in my iPhone notes app and having a checklist there with different sections for each language and just dumped all the shows that I wanted to watch there and ticked them off as I went. It was a good system... until it got too long since all the checked shows are still there on screen. And I had to scroll hundreds of rows below to get to the show I want and sometimes I couldn't even remember what was the plot I thought was interesting of that particular show that got me excited and who the actors were. I had to keep searching it up on google and such since I got the names of those shows from my instagram doomscrolling. 
@@ -73,6 +86,7 @@ You can check how this app works in my github release. There is a demo video on 
 
 ## Limitations
 - iOS only - no Android build has been tested, and some UI (SF Symbols in tab. bar) is iOS-specific, though Material symbol fallbacks are in place.
+- Building the app requires a Mac with Xcode
 - No Google/social sign-in. Only email and password
 - Pull to refresh doesn't work due to known bug in Expo's `Nativetabs` plus `FlatList` combination; replace dwith manual refresh buttons
 - Account deletion is a "soft delete"—it wipes user's data but not heir login credentials.
@@ -89,32 +103,31 @@ You can check how this app works in my github release. There is a demo video on 
 - sharing collections with friends
 
 ## How to set up locally
+Follow these steps in order. Each step says what you should see when it worked.
+ 
+If you were given a ready-made `.env` file along with this project, put it in the project root and skip **Part 1** and **Step 3** below.
+
 ### Prerequisites
-- Node.js 18+
-- A Mac with Xcode installed (for iOS builds)
-- CocoaPods
-- A Supabase project (free tier)
-- TMBD API account and API Read Access Token (free)
+Check each one before you start. 
+| Requirement | How to check / install |
+|---|---|
+| A Mac (iOS apps can only be built on macOS) | - |
+| **Xcode** (free, from the Mac App Store; needs roughly 15 GB or more of free disk space) | Open it once, accept the license agreement, and let it finish installing components. Then go to **Xcode → Settings → Components** and make sure an iOS Simulator runtime is installed. |
+| Xcode command line tools | Run `xcode-select --install` in Terminal (it's fine if it says they're already installed). |
+| **Node.js 18 or newer** | Run `node -v`. If missing, install it from [nodejs.org](https://nodejs.org). |
+| **CocoaPods** | Run `pod --version`. If missing, run `brew install cocoapods`. |
+| A free [Supabase](https://supabase.com) account | - |
+| A free [TMDB](https://www.themoviedb.org) account | - |
+| *For Option 3 only:* an iPhone on iOS 16.4 or newer, a USB cable, and a free Apple ID | - |
 
-### Setup
-1. Clone and Install
-```bash
-git clone https://github.com/Nikki7150/after-credits.git
-cd after-credits
-npm install
-```
-
-2. Environment Variables
-Create a `.env` file in the project root:
-```
-EXPO_PUBLIC_SUPABASE_URL=your_supabase_project_url
-EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-EXPO_PUBLIC_TMDB_TOKEN=your_tmdb_read_access_token
-```
-Find the Supabase values in your project's **Settings → API.** Find the TMDB token in your TMDB account's **Settings → API.** (use the "API Read Access Token", not the shorter v3 key).
-
-3. Database Setup
-In your Supabase project's SQL Editor, run the following to create the tables and their own row-level security policies:
+### Part 1: Set up the backend (Supabase + TMDB)
+ 
+**1. Create a Supabase project.** In the Supabase dashboard, click **New project** and wait for it to finish setting up.
+ 
+**2. Copy your project keys.** Go to **Project Settings → API**. Copy the **Project URL** and the **anon public key**. You'll need them in Step 3.
+ 
+**3. Create the tables.** Open the **SQL Editor**, paste in the following, and click **Run**. You should see "Success. No rows returned."
+ 
 ```sql
 -- SHOWS
 create table shows (
@@ -175,9 +188,9 @@ create policy "Users manage their own profile" on profiles
   for all using (auth.uid() = id) with check (auth.uid() = id);
 ```
  
-Then set up the avatar storage: in **Storage**, create a bucket named `avatars`
-and mark it **Public**. In its **Policies** tab, add:
- 
+**4. Create the avatar storage bucket.**
+1. Go to **Storage → New bucket**, name it exactly `avatars`, and turn on **Public bucket**.
+2. Go back to the **SQL Editor** and run these policies:
 ```sql
 create policy "Users can upload their own avatar" on storage.objects
   for insert to authenticated
@@ -191,16 +204,96 @@ create policy "Users can view their own avatar" on storage.objects
   for select to authenticated
   using (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg');
 ```
-In **Authentication → Providers → Email**, you can turn off "Confirm email"
-for easier local testing.
-
-4. Run the App
-For everyday development (hot-reloads on save and is faster):
+ 
+**5. Turn off email confirmation (required).** Go to **Authentication → Providers → Email** and turn **off** "Confirm email". If you skip this, signing up will fail to create your profile, because there is no logged-in session until the email is confirmed.
+ 
+**6. Get a TMDB token.** In your TMDB account, go to **Settings → API** and request an API key (instant for personal use). Copy the long **API Read Access Token**. Use that one, not the shorter "API Key".
+ 
+### Part 2: Get the code running
+ 
+**1. Clone the project into a folder with no spaces in its path.** Folder names with spaces (like `Coding Projects`) break the iOS build.
+ 
 ```bash
-npx expo start
+cd ~
+git clone https://github.com/Nikki7150/after-credits.git
+cd after-credits
 ```
-
-Press `i` to open in the iOS Simulator on your Mac, or scan the QR code with your physical device (requires a development build - see below - since this projecrt uses native modules not supported in the plain Expo Go app).
+ 
+**2. Install dependencies.**
+ 
+```bash
+npm install
+```
+ 
+You should see "added ... packages". Warnings about "vulnerabilities" are fine. Do **not** run `npm audit fix --force`, as it will break the Expo version.
+ 
+**3. Create your `.env` file.** Copy the example file and fill in the three values from Part 1.
+ 
+```bash
+cp .env.example .env
+```
+ 
+Then open `.env` and fill it in:
+ 
+```
+EXPO_PUBLIC_SUPABASE_URL=your_supabase_project_url
+EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+EXPO_PUBLIC_TMDB_TOKEN=your_tmdb_read_access_token
+```
+ 
+No quotes around the values.
+ 
+**4. Generate the native iOS project.**
+ 
+```bash
+npx expo prebuild --clean
+```
+ 
+You should end with "Finished prebuild" and "Installed CocoaPods". This creates an `ios/` folder. If it says CocoaPods failed to install, run `brew install cocoapods` yourself and run this step again.
+ 
+### Option 2: Run in the iOS Simulator (no iPhone needed)
+ 
+```bash
+npx expo run:ios
+```
+ 
+The first build takes about 5 to 15 minutes. When it finishes, the iOS Simulator opens on its own with AfterCredits running. You should see the login screen. Tap **Don't have an account? Sign Up** and create an account.
+ 
+Leave the terminal window open while you use the app.
+ 
+### Option 3: Install on your own iPhone
+ 
+Do Part 1 and Part 2 first. Then:
+ 
+**1. Turn on Developer Mode on your iPhone.** Go to **Settings → Privacy & Security**, scroll to the bottom, tap **Developer Mode**, switch it on, and let the phone restart. If you don't see the option yet, plug the phone into your Mac first (Step 3) and try again.
+ 
+**2. Open the project in Xcode.** The file name matches the app name, so check the `ios` folder if this one isn't found.
+ 
+```bash
+open ios/AfterCredits.xcworkspace
+```
+ 
+Open the `.xcworkspace` file, not the `.xcodeproj` file.
+ 
+**3. Plug your iPhone into your Mac** with a cable, unlock it, and tap **Trust** if it asks.
+ 
+**4. Set up signing.**
+1. In Xcode's left sidebar, click the top-level **AfterCredits** project (blue icon).
+2. Under **Targets**, select **AfterCredits**, then open the **Signing & Capabilities** tab.
+3. Check **Automatically manage signing**.
+4. Under **Team**, choose **Add an Account...**, sign in with your Apple ID, then select your **(Personal Team)**.
+5. **Change the Bundle Identifier** from `com.nishka150.aftercredits` to something unique, like `com.yourname.aftercredits`. Apple only lets one account own a given identifier, so without this you'll get a "Failed to register bundle identifier" error.
+**5. Choose your iPhone as the run destination.** In the toolbar at the top of Xcode, click the device dropdown (it may say "Any iOS Device" or a simulator name) and select your iPhone. The first time, Xcode may spend a few minutes "preparing" the device.
+ 
+**6. Switch to a Release build so the app runs without your computer.** Go to **Product → Scheme → Edit Scheme...**, select **Run** on the left, set **Build Configuration** to **Release**, then click **Close**.
+ 
+**7. Press Run (▶).** The first build takes 5 to 15 minutes. When it finishes, the app installs and opens on your phone.
+ 
+**8. Trust the app if it won't open.** If you see "Untrusted Developer", go to **Settings → General → VPN & Device Management**, tap your Apple ID under "Developer App", and tap **Trust**.
+ 
+**The app stops opening after 7 days.** That is a limit on free Apple IDs. To renew it, plug your phone back in, open the workspace in Xcode, and press Run again.
+ 
+---
 
 #### First-time native build
 The app uses native modules (Reanimated, image picker, custom fonts) that require a development build rather than the standard Expo GO app:
@@ -213,4 +306,5 @@ This generates the `ios/` folder and builds/installs the app via Xcode. You'll n
 ## Notes
 - `NativeTabs` (`expo-router/unstable-native-tabs`) is an experimental APO and only renders on iOS/Android - there's no web fallback for the tab bar.
 - To run a standalone build that doesn't need Metro/your computer running, build with `npx expo run:ios --configuration Release`.
-- With a free Apple Id (no paid Apple developer account), an installed build expires after 7 days and needs to be reinstalled onto your physical device via Xcode. 
+- With a free Apple Id (no paid Apple developer account), an installed build expires after 7 days and needs to be reinstalled onto your physical device via Xcode.
+- if you have any questions or trouble with setup, do text me on slack or by email so I can help since I may have had the same problem before. 
